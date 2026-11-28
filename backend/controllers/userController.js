@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
+import crypto from "crypto";
 import validator from "validator";
 import userModel from "../models/userModel.js";
 
@@ -66,3 +67,25 @@ const registerUser = async (req,res) => {
 }
 
 export {loginUser, registerUser}
+
+// admin login (credentials come from ADMIN_EMAIL / ADMIN_PASSWORD env vars)
+const loginAdmin = async (req, res) => {
+    const { email, password } = req.body;
+    const adminEmail = process.env.ADMIN_EMAIL;
+    const adminPassword = process.env.ADMIN_PASSWORD;
+    if (!adminEmail || !adminPassword) {
+        return res.json({ success: false, message: "Admin login not configured" });
+    }
+    const same = (a, b) => {
+        const ha = crypto.createHash("sha256").update(String(a ?? "")).digest();
+        const hb = crypto.createHash("sha256").update(String(b)).digest();
+        return crypto.timingSafeEqual(ha, hb);
+    };
+    if (!same(email, adminEmail) || !same(password, adminPassword)) {
+        return res.json({ success: false, message: "Invalid credentials" });
+    }
+    const token = jwt.sign({ role: "admin" }, process.env.JWT_SECRET, { expiresIn: "12h" });
+    res.json({ success: true, token });
+};
+
+export { loginAdmin };
